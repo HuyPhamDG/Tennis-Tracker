@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CourtRivals — Tennis Score Tracker</title>
+  <style>
+    :root {
+      --court-dark: #143625;
+      --court-green: #1e4d35;
+      --court-light: #2d6a4f;
+      --court-line: #e9f5db;
+      --ball-yellow: #d9ed42;
+      --bg: #f1f5f2;
+      --card: #ffffff;
+      --text: #16241d;
+      --muted: #566b60;
+      --border: #d5e0d9;
+      --win-bg: #dcfce7;
+      --win-text: #166534;
+      --loss-bg: #fee2e2;
+      --loss-text: #991b1b;
+      --danger: #dc2626;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 48px;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--court-dark), var(--court-green));
+      color: white;
+      padding: 18px 16px 22px;
+      border-bottom: 4px solid var(--ball-yellow);
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 0 14px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+
+    .ball-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--ball-yellow);
+      display: inline-block;
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.25);
+    }
+
+    .status-pill {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.14);
+      color: var(--court-line);
+      font-weight: 600;
+    }
+
+    .status-pill.live::before {
+      content: "● ";
+      color: var(--ball-yellow);
+    }
+
+    /* Scoreboard */
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 10px;
+      align-items: center;
+      background: rgba(255,255,255,0.08);
+      border: 1.5px solid rgba(255,255,255,0.22);
+      border-radius: var(--radius);
+      padding: 16px 12px;
+      text-align: center;
+    }
+
+    .player-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .player-name {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fff;
+      word-break: break-word;
+    }
+
+    .big-record {
+      font-size: 2.3rem;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: var(--ball-yellow);
+    }
+
+    .win-pct {
+      font-size: 0.85rem;
+      color: var(--court-line);
+      opacity: 0.9;
+      font-weight: 600;
+    }
+
+    .vs-divider {
+      font-size: 0.85rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.65);
+      letter-spacing: 0.08em;
+    }
+
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .mini-stat {
+      background: rgba(0,0,0,0.2);
+      border-radius: 10px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+
+    .mini-stat .label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255,255,255,0.75);
+      display: block;
+    }
+
+    .mini-stat .value {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #fff;
+      margin-top: 2px;
+      display: block;
+    }
+
+    /* Player Name Editor */
+    .names-bar {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 10px;
+    }
+
+    .link-btn {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.35);
+      color: #fff;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .link-btn:hover { background: rgba(255,255,255,0.12); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-top: 16px;
+      box-shadow: 0 2px 8px rgba(20, 54, 37, 0.05);
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      color: var(--court-dark);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 520px) {
+      .grid-3 { grid-template-columns: 1fr; }
+      .big-record { font-size: 1.95rem; }
+      .player-name { font-size: 1rem; }
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 11px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--court-light);
+      box-shadow: 0 0 0 3px rgba(45, 106, 79, 0.14);
+    }
+
+    .field { margin-bottom: 12px; }
+
+    /* Set score inputs */
+    .sets-header, .set-row {
+      display: grid;
+      grid-template-columns: 64px 1fr 24px 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .sets-header {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--court-green);
+      text-align: center;
+      margin-top: 6px;
+    }
+
+    .set-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .dash {
+      text-align: center;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .score-input {
+      text-align: center;
+      font-weight: 700;
+      font-size: 1.1rem;
+    }
+
+    .live-banner {
+      background: #edf5ef;
+      border: 1.5px solid #b7d3c2;
+      color: var(--court-dark);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin: 10px 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .error-box {
+      background: var(--loss-bg);
+      color: var(--loss-text);
+      border: 1px solid #fecaca;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: none;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.05s ease, opacity 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--court-green);
+      color: #fff;
+      flex: 1;
+    }
+
+    .btn-primary:hover { background: var(--court-dark); }
+
+    .btn-secondary {
+      background: #e6eee9;
+      color: var(--court-dark);
+    }
+
+    .btn-danger {
+      background: var(--loss-bg);
+      color: var(--loss-text);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      border-radius: 8px;
+    }
+
+    /* History list */
+    .match-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 13px;
+      margin-bottom: 10px;
+      background: #fbfdfb;
+    }
+
+    .match-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .match-headline {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--court-dark);
+      line-height: 1.3;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .badge-w { background: var(--win-bg); color: var(--win-text); }
+    .badge-l { background: var(--loss-bg); color: var(--loss-text); }
+
+    .match-meta {
+      font-size: 0.83rem;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+
+    .match-note {
+      font-size: 0.84rem;
+      color: var(--text);
+      background: #eef4f0;
+      padding: 6px 9px;
+      border-radius: 8px;
+      margin-top: 7px;
+    }
+
+    .match-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 24px 10px;
+      font-size: 0.92rem;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="container">
+      <div class="top-bar">
+        <div class="brand">
+          <span class="ball-dot"></span>
+          <span>CourtRivals</span>
+        </div>
+        <span id="connStatus" class="status-pill">Connecting…</span>
+      </div>
+
+      <div class="scoreboard">
+        <div class="player-col">
+          <div id="sbName1" class="player-name">You</div>
+          <div id="sbRecord1" class="big-record">0–0</div>
+          <div id="sbPct1" class="win-pct">0% win</div>
+        </div>
+        <div class="vs-divider">H2H</div>
+        <div class="player-col">
+          <div id="sbName2" class="player-name">Friend</div>
+          <div id="sbRecord2" class="big-record">0–0</div>
+          <div id="sbPct2" class="win-pct">0% win</div>
+        </div>
+      </div>
+
+      <div class="stats-strip">
+        <div class="mini-stat">
+          <span class="label">Sets Won</span>
+          <span id="statSets" class="value">0 – 0</span>
+        </div>
+        <div class="mini-stat">
+          <span class="label">Games Won</span>
+          <span id="statGames" class="value">0 – 0</span>
+        </div>
+        <div class="mini-stat">
+          <span class="label">Streak / Last</span>
+          <span id="statStreak" class="value">—</span>
+        </div>
+      </div>
+
+      <div class="names-bar">
+        <button id="toggleNamesBtn" class="link-btn" type="button">Edit player names</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Edit Player Names Card -->
+    <section id="namesCard" class="card hidden">
+      <h2>Player Names</h2>
+      <div class="grid-2">
+        <div class="field">
+          <label for="inputName1">Player 1</label>
+          <input id="inputName1" type="text" maxlength="24" placeholder="You" />
+        </div>
+        <div class="field">
+          <label for="inputName2">Player 2</label>
+          <input id="inputName2" type="text" maxlength="24" placeholder="Friend" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="saveNamesBtn" class="btn btn-primary" type="button">Save names</button>
+        <button id="cancelNamesBtn" class="btn btn-secondary" type="button">Cancel</button>
+      </div>
+    </section>
+
+    <!-- Log Match Card -->
+    <section class="card">
+      <h2>
+        <span id="formTitle">Log Match</span>
+        <button id="cancelEditBtn" class="btn btn-secondary btn-sm hidden" type="button">Cancel edit</button>
+      </h2>
+
+      <form id="matchForm" novalidate>
+        <div class="grid-3">
+          <div class="field">
+            <label for="matchDate">Date</label>
+            <input id="matchDate" type="date" required />
+          </div>
+          <div class="field">
+            <label for="matchType">Format</label>
+            <select id="matchType">
+              <option value="singles">Singles</option>
+              <option value="doubles">Doubles</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="bestOf">Best of</label>
+            <select id="bestOf">
+              <option value="1">1 set</option>
+              <option value="3" selected>3 sets</option>
+              <option value="5">5 sets</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="gamesPerSet">Games per set</label>
+            <select id="gamesPerSet">
+              <option value="6" selected>6 games</option>
+              <option value="9">9 games</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="location">Court / Location</label>
+            <input id="location" type="text" placeholder="e.g. Memorial Park courts" />
+          </div>
+        </div>
+
+        <div class="sets-header">
+          <div>Set</div>
+          <div id="colHeader1">You</div>
+          <div></div>
+          <div id="colHeader2">Friend</div>
+        </div>
+        <div id="setsContainer"></div>
+
+        <div id="liveBanner" class="live-banner">
+          <span>Enter set scores to see live status</span>
+          <span id="liveSetsScore">0–0</span>
+        </div>
+
+        <div class="field">
+          <label for="note">Note (optional)</label>
+          <textarea id="note" rows="2" placeholder="Windy, new balls, great rally in set 2..."></textarea>
+        </div>
+
+        <div id="errorBox" class="error-box" role="alert"></div>
+
+        <button id="submitBtn" class="btn btn-primary" style="width:100%;" type="submit">Save match</button>
+      </form>
+    </section>
+
+    <!-- Match History Card -->
+    <section class="card">
+      <h2>
+        <span>Match History</span>
+        <span id="matchCount" style="font-size:0.85rem;color:var(--muted);font-weight:600;">0 matches</span>
+      </h2>
+      <div id="historyList">
+        <div class="empty-state">Loading matches…</div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, doc, getDoc, setDoc, onSnapshot,
+      collection, addDoc, updateDoc, deleteDoc, serverTimestamp, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. REPLACE THIS WITH YOUR OWN FIREBASE CONFIG (from Firebase Console)
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // Firestore paths
+    const settingsRef = doc(db, "rivalry", "settings");
+    const matchesCol = collection(db, "matches");
+
+    // App State
+    let players = { p1: "You", p2: "Friend" };
+    let matches = [];
+    let editingId = null;
+
+    // DOM refs
+    const connStatus = document.getElementById("connStatus");
+    const sbName1 = document.getElementById("sbName1");
+    const sbName2 = document.getElementById("sbName2");
+    const sbRecord1 = document.getElementById("sbRecord1");
+    const sbRecord2 = document.getElementById("sbRecord2");
+    const sbPct1 = document.getElementById("sbPct1");
+    const sbPct2 = document.getElementById("sbPct2");
+    const statSets = document.getElementById("statSets");
+    const statGames = document.getElementById("statGames");
+    const statStreak = document.getElementById("statStreak");
+    const colHeader1 = document.getElementById("colHeader1");
+    const colHeader2 = document.getElementById("colHeader2");
+
+    const namesCard = document.getElementById("namesCard");
+    const toggleNamesBtn = document.getElementById("toggleNamesBtn");
+    const inputName1 = document.getElementById("inputName1");
+    const inputName2 = document.getElementById("inputName2");
+    const saveNamesBtn = document.getElementById("saveNamesBtn");
+    const cancelNamesBtn = document.getElementById("cancelNamesBtn");
+
+    const matchForm = document.getElementById("matchForm");
+    const formTitle = document.getElementById("formTitle");
+    const cancelEditBtn = document.getElementById("cancelEditBtn");
+    const matchDate = document.getElementById("matchDate");
+    const matchType = document.getElementById("matchType");
+    const bestOf = document.getElementById("bestOf");
+    const gamesPerSet = document.getElementById("gamesPerSet");
+    const locationInput = document.getElementById("location");
+    const noteInput = document.getElementById("note");
+    const setsContainer = document.getElementById("setsContainer");
+    const liveBanner = document.getElementById("liveBanner");
+    const liveSetsScore = document.getElementById("liveSetsScore");
+    const errorBox = document.getElementById("errorBox");
+    const submitBtn = document.getElementById("submitBtn");
+    const historyList = document.getElementById("historyList");
+    const matchCount = document.getElementById("matchCount");
+
+    // Default date = today (local)
+    function todayISO() {
+      const d = new Date();
+      const off = d.getTimezoneOffset();
+      return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
+    }
+    matchDate.value = todayISO();
+
+    function formatDate(iso) {
+      if (!iso) return "";
+      const [y, m, d] = iso.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    }
+
+    function applyNames() {
+      sbName1.textContent = players.p1;
+      sbName2.textContent = players.p2;
+      colHeader1.textContent = players.p1;
+      colHeader2.textContent = players.p2;
+      renderScoreboard();
+      renderHistory();
+      updateLiveStatus();
+    }
+
+    // Build set inputs based on bestOf
+    function renderSetInputs(existingSets = []) {
+      const count = Number(bestOf.value);
+      setsContainer.innerHTML = "";
+      for (let i = 0; i < count; i++) {
+        const s = existingSets[i] || { p1: "", p2: "" };
+        const row = document.createElement("div");
+        row.className = "set-row";
+        row.innerHTML = `
+          <div class="set-label">Set ${i + 1}</div>
+          <input class="score-input" type="number" min="0" inputmode="numeric" data-set="${i}" data-player="p1" value="${s.p1 ?? ""}" placeholder="0" aria-label="Set ${i + 1} ${players.p1} games" />
+          <div class="dash">–</div>
+          <input class="score-input" type="number" min="0" inputmode="numeric" data-set="${i}" data-player="p2" value="${s.p2 ?? ""}" placeholder="0" aria-label="Set ${i + 1} ${players.p2} games" />
+        `;
+        setsContainer.appendChild(row);
+      }
+      setsContainer.querySelectorAll("input").forEach(inp => {
+        inp.addEventListener("input", updateLiveStatus);
+      });
+      updateLiveStatus();
+    }
+
+    function readSetsFromForm() {
+      const count = Number(bestOf.value);
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        const el1 = setsContainer.querySelector(`input[data-set="${i}"][data-player="p1"]`);
+        const el2 = setsContainer.querySelector(`input[data-set="${i}"][data-player="p2"]`);
+        const raw1 = el1.value.trim();
+        const raw2 = el2.value.trim();
+        if (raw1 === "" && raw2 === "") continue;
+        out.push({
+          setNumber: i + 1,
+          p1: raw1 === "" ? null : Number(raw1),
+          p2: raw2 === "" ? null : Number(raw2)
+        });
+      }
+      return out;
+    }
+
+    function analyzeSets(sets, bestOfNum) {
+      const needed = Math.ceil(bestOfNum / 2);
+      let s1 = 0, s2 = 0, g1 = 0, g2 = 0;
+      let tiedSet = null;
+      let incompleteSet = null;
+
+      for (const s of sets) {
+        if (s.p1 === null || s.p2 === null || Number.isNaN(s.p1) || Number.isNaN(s.p2) || s.p1 < 0 || s.p2 < 0) {
+          incompleteSet = s.setNumber;
+          continue;
+        }
+        g1 += s.p1;
+        g2 += s.p2;
+        if (s.p1 === s.p2) {
+          tiedSet = s.setNumber;
+        } else if (s.p1 > s.p2) {
+          s1++;
+        } else {
+          s2++;
+        }
+      }
+
+      let winner = null;
+      if (s1 >= needed && s1 > s2) winner = "p1";
+      else if (s2 >= needed && s2 > s1) winner = "p2";
+
+      return { needed, s1, s2, g1, g2, tiedSet, incompleteSet, winner };
+    }
+
+    function updateLiveStatus() {
+      const sets = readSetsFromForm();
+      const info = analyzeSets(sets, Number(bestOf.value));
+      liveSetsScore.textContent = `${info.s1}–${info.s2}`;
+
+      const msgEl = liveBanner.querySelector("span:first-child");
+      if (sets.length === 0) {
+        msgEl.textContent = "Enter set scores to see live status";
+      } else if (info.incompleteSet !== null) {
+        msgEl.textContent = `Set ${info.incompleteSet} needs scores for both players`;
+      } else if (info.tiedSet !== null) {
+        msgEl.textContent = `Set ${info.tiedSet} is currently tied`;
+      } else if (info.winner === "p1") {
+        msgEl.textContent = `${players.p1} is winning the match (${info.s1}–${info.s2} sets)`;
+      } else if (info.winner === "p2") {
+        msgEl.textContent = `${players.p2} is winning the match (${info.s2}–${info.s1} sets)`;
+      } else if (info.s1 > info.s2) {
+        msgEl.textContent = `${players.p1} leads ${info.s1}–${info.s2} (first to ${info.needed})`;
+      } else if (info.s2 > info.s1) {
+        msgEl.textContent = `${players.p2} leads ${info.s2}–${info.s1} (first to ${info.needed})`;
+      } else {
+        msgEl.textContent = `All square at ${info.s1}–${info.s2} (first to ${info.needed})`;
+      }
+    }
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = msg ? "block" : "none";
+    }
+
+    function resetForm() {
+      editingId = null;
+      formTitle.textContent = "Log Match";
+      submitBtn.textContent = "Save match";
+      cancelEditBtn.classList.add("hidden");
+      matchDate.value = todayISO();
+      matchType.value = "singles";
+      bestOf.value = "3";
+      gamesPerSet.value = "6";
+      locationInput.value = "";
+      noteInput.value = "";
+      showError("");
+      renderSetInputs();
+    }
+
+    // Scoreboard calculations
+    function renderScoreboard() {
+      let w1 = 0, w2 = 0, sets1 = 0, sets2 = 0, games1 = 0, games2 = 0;
+
+      // Sort oldest -> newest to compute streak cleanly, or newest -> oldest
+      const sorted = [...matches].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+      for (const m of sorted) {
+        if (m.winner === "p1") w1++;
+        else if (m.winner === "p2") w2++;
+        for (const s of (m.sets || [])) {
+          games1 += Number(s.p1 || 0);
+          games2 += Number(s.p2 || 0);
+          if (s.p1 > s.p2) sets1++;
+          else if (s.p2 > s.p1) sets2++;
+        }
+      }
+
+      const total = w1 + w2;
+      const pct1 = total ? Math.round((w1 / total) * 100) : 0;
+      const pct2 = total ? Math.round((w2 / total) * 100) : 0;
+
+      sbRecord1.textContent = `${w1}–${w2}`;
+      sbRecord2.textContent = `${w2}–${w1}`;
+      sbPct1.textContent = `${pct1}% win`;
+      sbPct2.textContent = `${pct2}% win`;
+      statSets.textContent = `${sets1} – ${sets2}`;
+      statGames.textContent = `${games1} – ${games2}`;
+
+      if (sorted.length === 0) {
+        statStreak.textContent = "—";
+      } else {
+        const last = sorted[0];
+        const streakWinner = last.winner;
+        let streakCount = 0;
+        for (const m of sorted) {
+          if (m.winner === streakWinner) streakCount++;
+          else break;
+        }
+        const streakName = streakWinner === "p1" ? players.p1 : players.p2;
+        const shortDate = formatDate(last.date).replace(/,\s*\d{4}$/, "");
+        statStreak.textContent = `${streakName} ${streakCount}W · ${shortDate}`;
+      }
+    }
+
+    function buildCopySummary(m) {
+      const winnerName = m.winner === "p1" ? players.p1 : players.p2;
+      const loserName = m.winner === "p1" ? players.p2 : players.p1;
+      const info = analyzeSets(m.sets || [], m.bestOf || 3);
+      const wSets = m.winner === "p1" ? info.s1 : info.s2;
+      const lSets = m.winner === "p1" ? info.s2 : info.s1;
+      const setScores = (m.sets || []).map(s =>
+        m.winner === "p1" ? `${s.p1}–${s.p2}` : `${s.p2}–${s.p1}`
+      ).join(", ");
+      const locPart = m.location ? ` · ${m.location}` : "";
+      return `${winnerName} def. ${loserName} ${wSets}–${lSets} (${setScores}) · ${m.format}, best of ${m.bestOf} · ${formatDate(m.date)}${locPart}`;
+    }
+
+    function renderHistory() {
+      matchCount.textContent = `${matches.length} ${matches.length === 1 ? "match" : "matches"}`;
+      if (matches.length === 0) {
+        historyList.innerHTML = `<div class="empty-state">No matches logged yet. Add your first match above!</div>`;
+        return;
+      }
+
+      const sorted = [...matches].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+      historyList.innerHTML = "";
+
+      for (const m of sorted) {
+        const winnerName = m.winner === "p1" ? players.p1 : players.p2;
+        const isP1Win = m.winner === "p1";
+        const scoreLine = (m.sets || []).map(s => `${s.p1}–${s.p2}`).join(" ");
+        const loc = m.location ? ` · ${m.location}` : "";
+        const card = document.createElement("div");
+        card.className = "match-item";
+
+        card.innerHTML = `
+          <div class="match-top">
+            <div>
+              <div class="match-headline">${escapeHtml(winnerName)} won ${scoreLine}</div>
+              <div class="match-meta">${escapeHtml(m.format)} · best of ${m.bestOf} · ${m.gamesPerSet} games/set${escapeHtml(loc)} · ${formatDate(m.date)}</div>
+            </div>
+            <span class="badge ${isP1Win ? "badge-w" : "badge-l"}" title="From ${escapeHtml(players.p1)}'s perspective">${isP1Win ? "W" : "L"}</span>
+          </div>
+          ${m.note ? `<div class="match-note">${escapeHtml(m.note)}</div>` : ""}
+          <div class="match-actions">
+            <button class="btn btn-secondary btn-sm copy-btn" type="button">Copy result</button>
+            <button class="btn btn-secondary btn-sm edit-btn" type="button">Edit</button>
+            <button class="btn btn-danger btn-sm delete-btn" type="button">Delete</button>
+          </div>
+        `;
+
+        card.querySelector(".copy-btn").addEventListener("click", async (e) => {
+          const text = buildCopySummary(m);
+          try {
+            await navigator.clipboard.writeText(text);
+            const btn = e.currentTarget;
+            const prev = btn.textContent;
+            btn.textContent = "Copied!";
+            setTimeout(() => { btn.textContent = prev; }, 1600);
+          } catch {
+            prompt("Copy this match result:", text);
+          }
+        });
+
+        card.querySelector(".edit-btn").addEventListener("click", () => {
+          editingId = m.id;
+          formTitle.textContent = "Edit Match";
+          submitBtn.textContent = "Update match";
+          cancelEditBtn.classList.remove("hidden");
+          matchDate.value = m.date || todayISO();
+          matchType.value = m.format || "singles";
+          bestOf.value = String(m.bestOf || 3);
+          gamesPerSet.value = String(m.gamesPerSet || 6);
+          locationInput.value = m.location || "";
+          noteInput.value = m.note || "";
+          showError("");
+          renderSetInputs(m.sets || []);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+
+        card.querySelector(".delete-btn").addEventListener("click", async () => {
+          if (!confirm(`Delete "${winnerName} won ${scoreLine}"? This removes it for everyone.`)) return;
+          try {
+            await deleteDoc(doc(db, "matches", m.id));
+            if (editingId === m.id) resetForm();
+          } catch (err) {
+            alert("Could not delete match: " + err.message);
+          }
+        });
+
+        historyList.appendChild(card);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Event listeners
+    bestOf.addEventListener("change", () => {
+      const current = readSetsFromForm();
+      renderSetInputs(current);
+    });
+
+    toggleNamesBtn.addEventListener("click", () => {
+      inputName1.value = players.p1;
+      inputName2.value = players.p2;
+      namesCard.classList.toggle("hidden");
+    });
+
+    cancelNamesBtn.addEventListener("click", () => {
+      namesCard.classList.add("hidden");
+    });
+
+    saveNamesBtn.addEventListener("click", async () => {
+      const n1 = inputName1.value.trim() || "You";
+      const n2 = inputName2.value.trim() || "Friend";
+      try {
+        await setDoc(settingsRef, { p1: n1, p2: n2, updatedAt: serverTimestamp() }, { merge: true });
+        namesCard.classList.add("hidden");
+      } catch (err) {
+        alert("Could not save names: " + err.message);
+      }
+    });
+
+    cancelEditBtn.addEventListener("click", resetForm);
+
+    matchForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      showError("");
+
+      const sets = readSetsFromForm();
+      const bOf = Number(bestOf.value);
+      const info = analyzeSets(sets, bOf);
+
+      if (!matchDate.value) {
+        showError("Please pick a match date.");
+        return;
+      }
+      if (sets.length === 0) {
+        showError("Please enter at least one set score before saving.");
+        return;
+      }
+      if (info.incompleteSet !== null) {
+        showError(`Set ${info.incompleteSet} is missing a score for one of the players. Fill in both boxes or clear the row.`);
+        return;
+      }
+      if (info.tiedSet !== null) {
+        showError(`Set ${info.tiedSet} can't be saved tied. Enter the final set score where one player wins.`);
+        return;
+      }
+      if (!info.winner) {
+        showError(`Nobody has won the required ${info.needed} set${info.needed > 1 ? "s" : ""} for a best-of-${bOf} match yet.`);
+        return;
+      }
+
+      const payload = {
+        date: matchDate.value,
+        format: matchType.value,
+        bestOf: bOf,
+        gamesPerSet: Number(gamesPerSet.value),
+        location: locationInput.value.trim(),
+        note: noteInput.value.trim(),
+        sets: sets.map(s => ({ setNumber: s.setNumber, p1: s.p1, p2: s.p2 })),
+        winner: info.winner,
+        updatedAt: serverTimestamp()
+      };
+
+      submitBtn.disabled = true;
+      try {
+        if (editingId) {
+          await updateDoc(doc(db, "matches", editingId), payload);
+        } else {
+          payload.createdAt = serverTimestamp();
+          await addDoc(matchesCol, payload);
+        }
+        resetForm();
+      } catch (err) {
+        showError("Could not save match: " + err.message);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    // Initialize Firebase Anonymous Auth & Real-time Listeners
+    async function init() {
+      renderSetInputs();
+      try {
+        await signInAnonymously(auth);
+        connStatus.textContent = "Live";
+        connStatus.classList.add("live");
+
+        // Listen for shared player names
+        onSnapshot(settingsRef, (snap) => {
+          if (snap.exists()) {
+            const d = snap.data();
+            players = { p1: d.p1 || "You", p2: d.p2 || "Friend" };
+          }
+          applyNames();
+        });
+
+        // Listen for shared matches
+        const q = query(matchesCol, orderBy("date", "desc"));
+        onSnapshot(q, (snap) => {
+          matches = snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
+          renderScoreboard();
+          renderHistory();
+        }, (err) => {
+          historyList.innerHTML = `<div class="empty-state">Error loading matches: ${escapeHtml(err.message)}</div>`;
+        });
+      } catch (err) {
+        connStatus.textContent = "Offline / Config needed";
+        historyList.innerHTML = `<div class="empty-state">Firebase is not configured yet. Paste your <code>firebaseConfig</code> into <code>index.html</code> to sync matches.</div>`;
+        console.error(err);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
