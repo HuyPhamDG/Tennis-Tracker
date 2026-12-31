@@ -421,6 +421,81 @@
       font-size: 0.92rem;
     }
 
+    /* Players manager */
+    .player-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      background: #fbfdfb;
+    }
+
+    .player-row .p-name { font-weight: 700; color: var(--court-dark); }
+
+    .add-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .add-row input { flex: 1; }
+    .add-row .btn { flex-shrink: 0; }
+
+    .quick-add {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .quick-add input { flex: 1; padding: 7px 9px; font-size: 0.9rem; }
+    .quick-add .btn { flex-shrink: 0; }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    /* H2H pairing picker (in header) */
+    .h2h-picker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .h2h-picker select {
+      flex: 1;
+      padding: 7px 9px;
+      font-size: 0.9rem;
+      min-width: 0;
+    }
+
+    .h2h-picker .vs {
+      color: rgba(255,255,255,0.75);
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* Standings */
+    .standing-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 4px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .standing-row:last-child { border-bottom: none; }
+    .standing-row .s-name { font-weight: 700; color: var(--court-dark); }
+    .standing-row .s-rec { font-weight: 700; color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -465,29 +540,30 @@
         </div>
       </div>
 
+      <div class="h2h-picker">
+        <select id="h2hSelect1" aria-label="Head-to-head player 1"></select>
+        <span class="vs">vs</span>
+        <select id="h2hSelect2" aria-label="Head-to-head player 2"></select>
+      </div>
+
       <div class="names-bar">
-        <button id="toggleNamesBtn" class="link-btn" type="button">Edit player names</button>
+        <button id="toggleNamesBtn" class="link-btn" type="button">Manage players</button>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- Edit Player Names Card -->
-    <section id="namesCard" class="card hidden">
-      <h2>Player Names</h2>
-      <div class="grid-2">
-        <div class="field">
-          <label for="inputName1">Player 1</label>
-          <input id="inputName1" type="text" maxlength="24" placeholder="You" />
-        </div>
-        <div class="field">
-          <label for="inputName2">Player 2</label>
-          <input id="inputName2" type="text" maxlength="24" placeholder="Friend" />
-        </div>
+    <!-- Players Manager Card -->
+    <section id="playersCard" class="card hidden">
+      <h2>Players</h2>
+      <div id="playersList"></div>
+      <div class="add-row">
+        <input id="newPlayerName" type="text" maxlength="24" placeholder="New player name" />
+        <button id="addPlayerBtn" class="btn btn-primary" type="button">Add player</button>
       </div>
-      <div class="btn-row">
-        <button id="saveNamesBtn" class="btn btn-primary" type="button">Save names</button>
-        <button id="cancelNamesBtn" class="btn btn-secondary" type="button">Cancel</button>
+      <p class="hint">Removing a player only removes them from this list — their past matches stay in the history.</p>
+      <div class="btn-row" style="margin-top:10px;">
+        <button id="closePlayersBtn" class="btn btn-secondary" type="button">Done</button>
       </div>
     </section>
 
@@ -499,6 +575,25 @@
       </h2>
 
       <form id="matchForm" novalidate>
+        <div class="grid-2">
+          <div class="field">
+            <label for="formP1">Player 1</label>
+            <select id="formP1"></select>
+            <div class="quick-add">
+              <input id="quickAdd1" type="text" maxlength="24" placeholder="New player…" />
+              <button id="quickAddBtn1" class="btn btn-secondary btn-sm" type="button">Add</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="formP2">Player 2</label>
+            <select id="formP2"></select>
+            <div class="quick-add">
+              <input id="quickAdd2" type="text" maxlength="24" placeholder="New player…" />
+              <button id="quickAddBtn2" class="btn btn-secondary btn-sm" type="button">Add</button>
+            </div>
+          </div>
+        </div>
+
         <div class="grid-3">
           <div class="field">
             <label for="matchDate">Date</label>
@@ -559,6 +654,17 @@
       </form>
     </section>
 
+    <!-- Standings Card -->
+    <section class="card">
+      <h2>
+        <span>Standings</span>
+        <span style="font-size:0.85rem;color:var(--muted);font-weight:600;">overall W–L</span>
+      </h2>
+      <div id="standingsList">
+        <div class="empty-state">No players yet.</div>
+      </div>
+    </section>
+
     <!-- Match History Card -->
     <section class="card">
       <h2>
@@ -599,11 +705,19 @@
     // Firestore paths
     const settingsRef = doc(db, "rivalry", "settings");
     const matchesCol = collection(db, "matches");
+    const playersCol = collection(db, "players");
 
     // App State
-    let players = { p1: "You", p2: "Friend" };
+    // legacyNames: the old fixed pairing from rivalry/settings, used only as a
+    // fallback for matches saved before per-match player names existed.
+    let legacyNames = { p1: "You", p2: "Friend" };
+    let settingsData = null;
+    let playerList = []; // [{ id, name }] from the "players" collection
     let matches = [];
     let editingId = null;
+    let h2h = { a: null, b: null }; // names currently shown on the scoreboard
+    let playersLoaded = false;
+    let seeding = false;
 
     // DOM refs
     const connStatus = document.getElementById("connStatus");
@@ -619,12 +733,21 @@
     const colHeader1 = document.getElementById("colHeader1");
     const colHeader2 = document.getElementById("colHeader2");
 
-    const namesCard = document.getElementById("namesCard");
+    const playersCard = document.getElementById("playersCard");
     const toggleNamesBtn = document.getElementById("toggleNamesBtn");
-    const inputName1 = document.getElementById("inputName1");
-    const inputName2 = document.getElementById("inputName2");
-    const saveNamesBtn = document.getElementById("saveNamesBtn");
-    const cancelNamesBtn = document.getElementById("cancelNamesBtn");
+    const playersListEl = document.getElementById("playersList");
+    const newPlayerName = document.getElementById("newPlayerName");
+    const addPlayerBtn = document.getElementById("addPlayerBtn");
+    const closePlayersBtn = document.getElementById("closePlayersBtn");
+    const formP1 = document.getElementById("formP1");
+    const formP2 = document.getElementById("formP2");
+    const quickAdd1 = document.getElementById("quickAdd1");
+    const quickAdd2 = document.getElementById("quickAdd2");
+    const quickAddBtn1 = document.getElementById("quickAddBtn1");
+    const quickAddBtn2 = document.getElementById("quickAddBtn2");
+    const h2hSelect1 = document.getElementById("h2hSelect1");
+    const h2hSelect2 = document.getElementById("h2hSelect2");
+    const standingsList = document.getElementById("standingsList");
 
     const matchForm = document.getElementById("matchForm");
     const formTitle = document.getElementById("formTitle");
@@ -658,19 +781,166 @@
       return dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     }
 
-    function applyNames() {
-      sbName1.textContent = players.p1;
-      sbName2.textContent = players.p2;
-      colHeader1.textContent = players.p1;
-      colHeader2.textContent = players.p2;
+    // --- Player name resolution -------------------------------------------
+    // New matches snapshot their names (p1Name/p2Name). Older matches have no
+    // snapshot, so they fall back to the legacy settings pairing.
+    function matchNames(m) {
+      return {
+        n1: (m && m.p1Name) || legacyNames.p1,
+        n2: (m && m.p2Name) || legacyNames.p2
+      };
+    }
+
+    function winnerNameOf(m) {
+      const { n1, n2 } = matchNames(m);
+      return m.winner === "p1" ? n1 : n2;
+    }
+
+    function loserNameOf(m) {
+      const { n1, n2 } = matchNames(m);
+      return m.winner === "p1" ? n2 : n1;
+    }
+
+    function formNames() {
+      return {
+        n1: formP1.value || "Player 1",
+        n2: formP2.value || "Player 2"
+      };
+    }
+
+    // Rebuild a <select> from the players list, keeping the given selection.
+    // If the selected name is not in the list (e.g. editing a match whose
+    // player was later removed), it is added as a temporary option so the
+    // saved pairing can still be shown and restored.
+    function fillSelect(sel, selectedName) {
+      const names = playerList.map(p => p.name);
+      sel.innerHTML = "";
+      for (const name of names) {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = name;
+        sel.appendChild(opt);
+      }
+      if (selectedName && !names.includes(selectedName)) {
+        const opt = document.createElement("option");
+        opt.value = selectedName;
+        opt.textContent = selectedName;
+        sel.appendChild(opt);
+      }
+      if (selectedName) sel.value = selectedName;
+    }
+
+    function updateSetHeaders() {
+      const { n1, n2 } = formNames();
+      colHeader1.textContent = n1;
+      colHeader2.textContent = n2;
+    }
+
+    function renderPlayersList() {
+      if (playerList.length === 0) {
+        playersListEl.innerHTML = `<div class="empty-state">No players yet. Add your first player below.</div>`;
+        return;
+      }
+      playersListEl.innerHTML = "";
+      for (const p of playerList) {
+        const row = document.createElement("div");
+        row.className = "player-row";
+        row.innerHTML = `
+          <span class="p-name">${escapeHtml(p.name)}</span>
+          <button class="btn btn-danger btn-sm" type="button">Remove</button>
+        `;
+        row.querySelector("button").addEventListener("click", async () => {
+          if (!confirm(`Remove ${p.name} from the players list? Their past matches will stay in the history.`)) return;
+          try {
+            await deleteDoc(doc(db, "players", p.id));
+          } catch (err) {
+            alert("Could not remove player: " + err.message);
+          }
+        });
+        playersListEl.appendChild(row);
+      }
+    }
+
+    async function addPlayer(nameRaw) {
+      const name = (nameRaw || "").trim();
+      if (!name) return null;
+      const dupe = playerList.some(p => p.name.toLowerCase() === name.toLowerCase());
+      if (dupe) {
+        alert(`"${name}" is already in the players list.`);
+        return null;
+      }
+      try {
+        await addDoc(playersCol, { name, createdAt: serverTimestamp() });
+        return name;
+      } catch (err) {
+        alert("Could not add player: " + err.message);
+        return null;
+      }
+    }
+
+    // Central refresh after player/settings/match data changes: keeps the
+    // H2H picker, form selects, scoreboard, standings and history in sync.
+    function refreshPlayerUI() {
+      const names = playerList.map(p => p.name);
+
+      // Default / repair the scoreboard pairing: prefer the legacy pairing,
+      // otherwise the first two players in the list.
+      if (!h2h.a || !names.includes(h2h.a)) {
+        h2h.a = names.includes(legacyNames.p1) ? legacyNames.p1 : (names[0] || null);
+      }
+      if (!h2h.b || !names.includes(h2h.b) || h2h.b === h2h.a) {
+        h2h.b = (names.includes(legacyNames.p2) && legacyNames.p2 !== h2h.a)
+          ? legacyNames.p2
+          : (names.find(n => n !== h2h.a) || null);
+      }
+      fillSelect(h2hSelect1, h2h.a);
+      fillSelect(h2hSelect2, h2h.b);
+      if (h2hSelect1.value) h2h.a = h2hSelect1.value;
+      if (h2hSelect2.value) h2h.b = h2hSelect2.value;
+
+      // Form selects: preserve the current choice (the edit flow sets these
+      // explicitly), falling back to the scoreboard pairing.
+      fillSelect(formP1, formP1.value || h2h.a);
+      fillSelect(formP2, formP2.value || h2h.b);
+
+      renderPlayersList();
+      updateSetHeaders();
       renderScoreboard();
+      renderStandings();
       renderHistory();
       updateLiveStatus();
+    }
+
+    // One-time, non-destructive migration: if the players collection is empty
+    // and the legacy settings doc has names, seed the list with them. The
+    // playersSeeded flag on the settings doc prevents re-seeding if the user
+    // later removes everyone from the list.
+    async function maybeSeedPlayers() {
+      if (seeding || !playersLoaded || !settingsData) return;
+      if (playerList.length > 0 || settingsData.playersSeeded) return;
+      const seedNames = [...new Set(
+        [settingsData.p1, settingsData.p2]
+          .map(n => (n || "").trim())
+          .filter(Boolean)
+      )];
+      if (seedNames.length === 0) return;
+      seeding = true;
+      try {
+        for (const name of seedNames) {
+          await addDoc(playersCol, { name, createdAt: serverTimestamp() });
+        }
+        await setDoc(settingsRef, { playersSeeded: true }, { merge: true });
+      } catch (err) {
+        console.error("Could not seed players list:", err);
+      } finally {
+        seeding = false;
+      }
     }
 
     // Build set inputs based on bestOf
     function renderSetInputs(existingSets = []) {
       const count = Number(bestOf.value);
+      const { n1, n2 } = formNames();
       setsContainer.innerHTML = "";
       for (let i = 0; i < count; i++) {
         const s = existingSets[i] || { p1: "", p2: "" };
@@ -678,9 +948,9 @@
         row.className = "set-row";
         row.innerHTML = `
           <div class="set-label">Set ${i + 1}</div>
-          <input class="score-input" type="number" min="0" inputmode="numeric" data-set="${i}" data-player="p1" value="${s.p1 ?? ""}" placeholder="0" aria-label="Set ${i + 1} ${players.p1} games" />
+          <input class="score-input" type="number" min="0" inputmode="numeric" data-set="${i}" data-player="p1" value="${s.p1 ?? ""}" placeholder="0" aria-label="Set ${i + 1} ${escapeHtml(n1)} games" />
           <div class="dash">–</div>
-          <input class="score-input" type="number" min="0" inputmode="numeric" data-set="${i}" data-player="p2" value="${s.p2 ?? ""}" placeholder="0" aria-label="Set ${i + 1} ${players.p2} games" />
+          <input class="score-input" type="number" min="0" inputmode="numeric" data-set="${i}" data-player="p2" value="${s.p2 ?? ""}" placeholder="0" aria-label="Set ${i + 1} ${escapeHtml(n2)} games" />
         `;
         setsContainer.appendChild(row);
       }
@@ -740,6 +1010,7 @@
     function updateLiveStatus() {
       const sets = readSetsFromForm();
       const info = analyzeSets(sets, Number(bestOf.value));
+      const { n1, n2 } = formNames();
       liveSetsScore.textContent = `${info.s1}–${info.s2}`;
 
       const msgEl = liveBanner.querySelector("span:first-child");
@@ -750,13 +1021,13 @@
       } else if (info.tiedSet !== null) {
         msgEl.textContent = `Set ${info.tiedSet} is currently tied`;
       } else if (info.winner === "p1") {
-        msgEl.textContent = `${players.p1} is winning the match (${info.s1}–${info.s2} sets)`;
+        msgEl.textContent = `${n1} is winning the match (${info.s1}–${info.s2} sets)`;
       } else if (info.winner === "p2") {
-        msgEl.textContent = `${players.p2} is winning the match (${info.s2}–${info.s1} sets)`;
+        msgEl.textContent = `${n2} is winning the match (${info.s2}–${info.s1} sets)`;
       } else if (info.s1 > info.s2) {
-        msgEl.textContent = `${players.p1} leads ${info.s1}–${info.s2} (first to ${info.needed})`;
+        msgEl.textContent = `${n1} leads ${info.s1}–${info.s2} (first to ${info.needed})`;
       } else if (info.s2 > info.s1) {
-        msgEl.textContent = `${players.p2} leads ${info.s2}–${info.s1} (first to ${info.needed})`;
+        msgEl.textContent = `${n2} leads ${info.s2}–${info.s1} (first to ${info.needed})`;
       } else {
         msgEl.textContent = `All square at ${info.s1}–${info.s2} (first to ${info.needed})`;
       }
@@ -778,58 +1049,120 @@
       gamesPerSet.value = "6";
       locationInput.value = "";
       noteInput.value = "";
+      quickAdd1.value = "";
+      quickAdd2.value = "";
+      // Pairing returns to whatever the scoreboard is showing
+      fillSelect(formP1, h2h.a);
+      fillSelect(formP2, h2h.b);
+      updateSetHeaders();
       showError("");
       renderSetInputs();
     }
 
-    // Scoreboard calculations
+    // Scoreboard: head-to-head between the two players picked in the header.
+    // A match counts toward the pairing whichever slot order it was logged
+    // in; when the pair was logged reversed, that match's wins, sets and
+    // games are flipped so they line up with the A-vs-B view.
     function renderScoreboard() {
-      let w1 = 0, w2 = 0, sets1 = 0, sets2 = 0, games1 = 0, games2 = 0;
+      const a = h2h.a;
+      const b = h2h.b;
+      sbName1.textContent = a || "Player 1";
+      sbName2.textContent = b || "Player 2";
 
-      // Sort oldest -> newest to compute streak cleanly, or newest -> oldest
-      const sorted = [...matches].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+      let wA = 0, wB = 0, setsA = 0, setsB = 0, gamesA = 0, gamesB = 0;
 
-      for (const m of sorted) {
-        if (m.winner === "p1") w1++;
-        else if (m.winner === "p2") w2++;
+      const pairMatches = (!a || !b) ? [] : matches
+        .filter(m => {
+          const { n1, n2 } = matchNames(m);
+          return (n1 === a && n2 === b) || (n1 === b && n2 === a);
+        })
+        .sort((x, y) => (y.date || "").localeCompare(x.date || "")); // newest first
+
+      for (const m of pairMatches) {
+        const { n1 } = matchNames(m);
+        const aIsP1 = n1 === a;
+        const winnerName = winnerNameOf(m);
+        if (winnerName === a) wA++;
+        else if (winnerName === b) wB++;
         for (const s of (m.sets || [])) {
-          games1 += Number(s.p1 || 0);
-          games2 += Number(s.p2 || 0);
-          if (s.p1 > s.p2) sets1++;
-          else if (s.p2 > s.p1) sets2++;
+          const aGames = aIsP1 ? Number(s.p1 || 0) : Number(s.p2 || 0);
+          const bGames = aIsP1 ? Number(s.p2 || 0) : Number(s.p1 || 0);
+          gamesA += aGames;
+          gamesB += bGames;
+          if (aGames > bGames) setsA++;
+          else if (bGames > aGames) setsB++;
         }
       }
 
-      const total = w1 + w2;
-      const pct1 = total ? Math.round((w1 / total) * 100) : 0;
-      const pct2 = total ? Math.round((w2 / total) * 100) : 0;
+      const total = wA + wB;
+      const pctA = total ? Math.round((wA / total) * 100) : 0;
+      const pctB = total ? Math.round((wB / total) * 100) : 0;
 
-      sbRecord1.textContent = `${w1}–${w2}`;
-      sbRecord2.textContent = `${w2}–${w1}`;
-      sbPct1.textContent = `${pct1}% win`;
-      sbPct2.textContent = `${pct2}% win`;
-      statSets.textContent = `${sets1} – ${sets2}`;
-      statGames.textContent = `${games1} – ${games2}`;
+      sbRecord1.textContent = `${wA}–${wB}`;
+      sbRecord2.textContent = `${wB}–${wA}`;
+      sbPct1.textContent = `${pctA}% win`;
+      sbPct2.textContent = `${pctB}% win`;
+      statSets.textContent = `${setsA} – ${setsB}`;
+      statGames.textContent = `${gamesA} – ${gamesB}`;
 
-      if (sorted.length === 0) {
+      if (pairMatches.length === 0) {
         statStreak.textContent = "—";
       } else {
-        const last = sorted[0];
-        const streakWinner = last.winner;
+        const streakWinner = winnerNameOf(pairMatches[0]);
         let streakCount = 0;
-        for (const m of sorted) {
-          if (m.winner === streakWinner) streakCount++;
+        for (const m of pairMatches) {
+          if (winnerNameOf(m) === streakWinner) streakCount++;
           else break;
         }
-        const streakName = streakWinner === "p1" ? players.p1 : players.p2;
-        const shortDate = formatDate(last.date).replace(/,\s*\d{4}$/, "");
-        statStreak.textContent = `${streakName} ${streakCount}W · ${shortDate}`;
+        const shortDate = formatDate(pairMatches[0].date).replace(/,\s*\d{4}$/, "");
+        statStreak.textContent = `${streakWinner} ${streakCount}W · ${shortDate}`;
+      }
+    }
+
+    // Standings: overall W–L for every player — everyone in the players list
+    // plus anyone who only appears in past matches (e.g. since removed).
+    function renderStandings() {
+      const records = new Map();
+      const ensure = (name) => {
+        if (name && !records.has(name)) records.set(name, { w: 0, l: 0 });
+      };
+      for (const p of playerList) ensure(p.name);
+      for (const m of matches) {
+        const { n1, n2 } = matchNames(m);
+        ensure(n1);
+        ensure(n2);
+        records.get(winnerNameOf(m)).w++;
+        records.get(loserNameOf(m)).l++;
+      }
+
+      if (records.size === 0) {
+        standingsList.innerHTML = `<div class="empty-state">No players yet.</div>`;
+        return;
+      }
+
+      const rows = [...records.entries()].sort((x, y) => {
+        if (y[1].w !== x[1].w) return y[1].w - x[1].w;
+        if (x[1].l !== y[1].l) return x[1].l - y[1].l;
+        return x[0].localeCompare(y[0]);
+      });
+
+      standingsList.innerHTML = "";
+      for (const [name, r] of rows) {
+        const total = r.w + r.l;
+        const pct = total ? Math.round((r.w / total) * 100) : 0;
+        const row = document.createElement("div");
+        row.className = "standing-row";
+        row.innerHTML = `
+          <span class="s-name">${escapeHtml(name)}</span>
+          <span class="s-rec">${r.w}–${r.l}${total ? ` · ${pct}% win` : ""}</span>
+        `;
+        standingsList.appendChild(row);
       }
     }
 
     function buildCopySummary(m) {
-      const winnerName = m.winner === "p1" ? players.p1 : players.p2;
-      const loserName = m.winner === "p1" ? players.p2 : players.p1;
+      const winnerName = winnerNameOf(m);
+      const loserName = loserNameOf(m);
       const info = analyzeSets(m.sets || [], m.bestOf || 3);
       const wSets = m.winner === "p1" ? info.s1 : info.s2;
       const lSets = m.winner === "p1" ? info.s2 : info.s1;
@@ -851,8 +1184,9 @@
       historyList.innerHTML = "";
 
       for (const m of sorted) {
-        const winnerName = m.winner === "p1" ? players.p1 : players.p2;
-        const isP1Win = m.winner === "p1";
+        const { n1, n2 } = matchNames(m);
+        const winnerName = winnerNameOf(m);
+        const loserName = loserNameOf(m);
         const scoreLine = (m.sets || []).map(s => `${s.p1}–${s.p2}`).join(" ");
         const loc = m.location ? ` · ${m.location}` : "";
         const card = document.createElement("div");
@@ -861,10 +1195,10 @@
         card.innerHTML = `
           <div class="match-top">
             <div>
-              <div class="match-headline">${escapeHtml(winnerName)} won ${scoreLine}</div>
+              <div class="match-headline">${escapeHtml(n1)} vs ${escapeHtml(n2)} — ${escapeHtml(winnerName)} won ${scoreLine}</div>
               <div class="match-meta">${escapeHtml(m.format)} · best of ${m.bestOf} · ${m.gamesPerSet} games/set${escapeHtml(loc)} · ${formatDate(m.date)}</div>
             </div>
-            <span class="badge ${isP1Win ? "badge-w" : "badge-l"}" title="From ${escapeHtml(players.p1)}'s perspective">${isP1Win ? "W" : "L"}</span>
+            <span class="badge badge-w" title="Winner: ${escapeHtml(winnerName)} (beat ${escapeHtml(loserName)})">W</span>
           </div>
           ${m.note ? `<div class="match-note">${escapeHtml(m.note)}</div>` : ""}
           <div class="match-actions">
@@ -898,6 +1232,11 @@
           gamesPerSet.value = String(m.gamesPerSet || 6);
           locationInput.value = m.location || "";
           noteInput.value = m.note || "";
+          // Restore this match's pairing into the form dropdowns (fillSelect
+          // re-adds a name as a temporary option if it left the players list)
+          fillSelect(formP1, n1);
+          fillSelect(formP2, n2);
+          updateSetHeaders();
           showError("");
           renderSetInputs(m.sets || []);
           window.scrollTo({ top: 0, behavior: "smooth" });
@@ -932,24 +1271,78 @@
     });
 
     toggleNamesBtn.addEventListener("click", () => {
-      inputName1.value = players.p1;
-      inputName2.value = players.p2;
-      namesCard.classList.toggle("hidden");
+      playersCard.classList.toggle("hidden");
     });
 
-    cancelNamesBtn.addEventListener("click", () => {
-      namesCard.classList.add("hidden");
+    closePlayersBtn.addEventListener("click", () => {
+      playersCard.classList.add("hidden");
     });
 
-    saveNamesBtn.addEventListener("click", async () => {
-      const n1 = inputName1.value.trim() || "You";
-      const n2 = inputName2.value.trim() || "Friend";
-      try {
-        await setDoc(settingsRef, { p1: n1, p2: n2, updatedAt: serverTimestamp() }, { merge: true });
-        namesCard.classList.add("hidden");
-      } catch (err) {
-        alert("Could not save names: " + err.message);
+    addPlayerBtn.addEventListener("click", async () => {
+      const name = await addPlayer(newPlayerName.value);
+      if (name) newPlayerName.value = "";
+    });
+
+    newPlayerName.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addPlayerBtn.click();
       }
+    });
+
+    // Quick-add inside the match form: adds the player, then selects them in
+    // that slot. fillSelect shows the name immediately; the players snapshot
+    // that follows keeps it, since it is now in the list.
+    async function quickAddInto(inputEl, selectEl) {
+      const name = await addPlayer(inputEl.value);
+      if (!name) return;
+      inputEl.value = "";
+      fillSelect(selectEl, name);
+      updateSetHeaders();
+      updateLiveStatus();
+    }
+
+    quickAddBtn1.addEventListener("click", () => quickAddInto(quickAdd1, formP1));
+    quickAddBtn2.addEventListener("click", () => quickAddInto(quickAdd2, formP2));
+
+    // These inputs live inside the match <form>; keep Enter from submitting it
+    for (const [inputEl, btn] of [[quickAdd1, quickAddBtn1], [quickAdd2, quickAddBtn2]]) {
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          btn.click();
+        }
+      });
+    }
+
+    formP1.addEventListener("change", () => {
+      updateSetHeaders();
+      updateLiveStatus();
+    });
+
+    formP2.addEventListener("change", () => {
+      updateSetHeaders();
+      updateLiveStatus();
+    });
+
+    // Scoreboard pairing picker: picking the same player on both sides swaps
+    // the other side to the player that was just replaced.
+    h2hSelect1.addEventListener("change", () => {
+      const prev = h2h.a;
+      h2h.a = h2hSelect1.value;
+      if (h2h.a === h2h.b) h2h.b = prev;
+      fillSelect(h2hSelect1, h2h.a);
+      fillSelect(h2hSelect2, h2h.b);
+      renderScoreboard();
+    });
+
+    h2hSelect2.addEventListener("change", () => {
+      const prev = h2h.b;
+      h2h.b = h2hSelect2.value;
+      if (h2h.b === h2h.a) h2h.a = prev;
+      fillSelect(h2hSelect1, h2h.a);
+      fillSelect(h2hSelect2, h2h.b);
+      renderScoreboard();
     });
 
     cancelEditBtn.addEventListener("click", resetForm);
@@ -957,6 +1350,17 @@
     matchForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       showError("");
+
+      const p1Name = formP1.value;
+      const p2Name = formP2.value;
+      if (!p1Name || !p2Name) {
+        showError("Please add and select two players first (Manage players, or the Add box under each player).");
+        return;
+      }
+      if (p1Name === p2Name) {
+        showError("Player 1 and Player 2 must be two different players.");
+        return;
+      }
 
       const sets = readSetsFromForm();
       const bOf = Number(bestOf.value);
@@ -990,6 +1394,8 @@
         gamesPerSet: Number(gamesPerSet.value),
         location: locationInput.value.trim(),
         note: noteInput.value.trim(),
+        p1Name,
+        p2Name,
         sets: sets.map(s => ({ setNumber: s.setNumber, p1: s.p1, p2: s.p2 })),
         winner: info.winner,
         updatedAt: serverTimestamp()
@@ -1019,13 +1425,31 @@
         connStatus.textContent = "Live";
         connStatus.classList.add("live");
 
-        // Listen for shared player names
+        // Legacy settings: kept only as the name fallback for matches saved
+        // before per-match player names existed, and as the seed source for
+        // the one-time players-list migration.
         onSnapshot(settingsRef, (snap) => {
           if (snap.exists()) {
-            const d = snap.data();
-            players = { p1: d.p1 || "You", p2: d.p2 || "Friend" };
+            settingsData = snap.data();
+            legacyNames = { p1: settingsData.p1 || "You", p2: settingsData.p2 || "Friend" };
           }
-          applyNames();
+          maybeSeedPlayers();
+          refreshPlayerUI();
+        });
+
+        // Listen for the shared players list
+        onSnapshot(playersCol, (snap) => {
+          playerList = snap.docs
+            .map(d => ({ id: d.id, name: (d.data().name || "").trim(), createdAt: d.data().createdAt }))
+            .filter(p => p.name)
+            .sort((x, y) => {
+              const sx = x.createdAt && x.createdAt.seconds ? x.createdAt.seconds : 0;
+              const sy = y.createdAt && y.createdAt.seconds ? y.createdAt.seconds : 0;
+              return sx !== sy ? sx - sy : x.name.localeCompare(y.name);
+            });
+          playersLoaded = true;
+          maybeSeedPlayers();
+          refreshPlayerUI();
         });
 
         // Listen for shared matches
@@ -1033,6 +1457,7 @@
         onSnapshot(q, (snap) => {
           matches = snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
           renderScoreboard();
+          renderStandings();
           renderHistory();
         }, (err) => {
           historyList.innerHTML = `<div class="empty-state">Error loading matches: ${escapeHtml(err.message)}</div>`;
