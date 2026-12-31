@@ -948,9 +948,9 @@
         row.className = "set-row";
         row.innerHTML = `
           <div class="set-label">Set ${i + 1}</div>
-          <input class="score-input" type="number" min="0" inputmode="numeric" data-set="${i}" data-player="p1" value="${s.p1 ?? ""}" placeholder="0" aria-label="Set ${i + 1} ${escapeHtml(n1)} games" />
+          <input class="score-input" type="number" min="0" inputmode="numeric" data-set="${i}" data-player="p1" value="${s.p1 ?? ""}" placeholder="games" aria-label="Set ${i + 1} ${escapeHtml(n1)} games" />
           <div class="dash">–</div>
-          <input class="score-input" type="number" min="0" inputmode="numeric" data-set="${i}" data-player="p2" value="${s.p2 ?? ""}" placeholder="0" aria-label="Set ${i + 1} ${escapeHtml(n2)} games" />
+          <input class="score-input" type="number" min="0" inputmode="numeric" data-set="${i}" data-player="p2" value="${s.p2 ?? ""}" placeholder="games" aria-label="Set ${i + 1} ${escapeHtml(n2)} games" />
         `;
         setsContainer.appendChild(row);
       }
